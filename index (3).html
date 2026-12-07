@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>100 Levels Kawaii Sticker Puzzle v2</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #1b162b;
+      color: #fff8fc;
+      padding: 12px;
+      touch-action: manipulation;
+    }
+    .header { text-align: center; margin-bottom: 10px; }
+    h1 { margin: 2px 0; font-size: 1.35rem; color: #ff7eb6; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-top: 4px;
+      background: #2d2547;
+      border: 1px solid #ff7eb6;
+      color: #ffd6e8;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    button, select, label.upload-btn {
+      background: #ff5ca8;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover, label.upload-btn:hover { background: #e84393; }
+    button:disabled { background: #3b3354; color: #877ea6; cursor: not-allowed; }
+    select { background: #2d2547; border: 1px solid #6c5ce7; max-width: 190px; }
+    input[type="file"] { display: none; }
+    .stats {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+      background: #2d2547;
+      padding: 6px 14px;
+      border-radius: 10px;
+    }
+    .main-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      justify-content: center;
+      align-items: flex-start;
+      width: 100%;
+      max-width: 860px;
+    }
+    .section-box { display: flex; flex-direction: column; align-items: center; }
+    .section-title { font-size: 0.82rem; color: #ffc2e2; margin-bottom: 5px; font-weight: 600; }
+    #board {
+      display: grid;
+      width: 300px;
+      height: 300px;
+      background: #ffffff;
+      border: 4px solid #ff7eb6;
+      border-radius: 14px;
+      overflow: hidden;
+      gap: 1px;
+    }
+    .slot {
+      background: #fff5fa;
+      border: 1px dashed #ffb8d9;
+      position: relative;
+      overflow: hidden;
+    }
+    .slot.highlight { border: 2px solid #ffeaa7; background: #fffbe6; }
+    .slot.correct { border: none; }
+    #tray {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 300px;
+      min-height: 150px;
+      max-height: 240px;
+      overflow-y: auto;
+      padding: 8px;
+      background: #2d2547;
+      border: 2px solid #6c5ce7;
+      border-radius: 14px;
+      justify-content: center;
+      align-content: flex-start;
+    }
+    .piece {
+      background-repeat: no-repeat;
+      border-radius: 6px;
+      cursor: grab;
+      touch-action: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      user-select: none;
+    }
+    .piece.locked { cursor: default; box-shadow: none; border-radius: 0; }
+    .dragging-clone {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0.95;
+      transform: scale(1.08);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+    }
+    #preview {
+      width: 112px;
+      height: 112px;
+      border-radius: 12px;
+      border: 3px solid #ff7eb6;
+      object-fit: cover;
+      background: #fff;
+    }
+    #win-banner { margin-top: 12px; text-align: center; min-height: 44px; }
+    #win-msg { font-size: 1.05rem; font-weight: bold; color: #55efc4; margin-bottom: 8px; }
+    #next-btn { background: #00b894; font-size: 0.95rem; padding: 10px 20px; display: none; }
+    #next-btn:hover { background: #009e7e; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🎨 100 Levels Kawaii Sticker Puzzle (v2)</h1>
+    <div class="badge" id="level-badge">Level 1 • Cute Cat (2×2)</div>
+  </div>
+
+  <div class="controls">
+    <button id="prev-btn">◀ Pichla</button>
+    <select id="level-select"></select>
+    <button id="retry-btn">🔄 Retry</button>
+    <label class="upload-btn">
+      📷 Apni Photo
+      <input type="file" id="img-upload" accept="image/*" />
+    </label>
+  </div>
+
+  <div class="stats">
+    <div>Tukde: <strong id="placed-count">0</strong>/<strong id="total-count">4</strong></div>
+    <div>Time: <strong id="timer">0s</strong></div>
+    <div>Unlocked: <strong id="unlocked-stat">1</strong>/100</div>
+  </div>
+
+  <div class="main-container">
+    <div class="section-box">
+      <div class="section-title">Yahan Photo Jodein</div>
+      <div id="board"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Tukde Uthayein (Touch & Drag)</div>
+      <div id="tray"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Target Photo</div>
+      <img id="preview" alt="Target" />
+    </div>
+  </div>
+
+  <div id="win-banner">
+    <div id="win-msg"></div>
+    <button id="next-btn">Agla Level Khelein ➔</button>
+  </div>
+
+  <script>
+    const board = document.getElementById("board");
+    const tray = document.getElementById("tray");
+    const preview = document.getElementById("preview");
+    const levelSelect = document.getElementById("level-select");
+    const levelBadge = document.getElementById("level-badge");
+    const placedEl = document.getElementById("placed-count");
+    const totalEl = document.getElementById("total-count");
+    const timerEl = document.getElementById("timer");
+    const unlockedStat = document.getElementById("unlocked-stat");
+    const winMsg = document.getElementById("win-msg");
+    const nextBtn = document.getElementById("next-btn");
+    const prevBtn = document.getElementById("prev-btn");
+
+    const TOTAL_LEVELS = 100;
+    let unlockedLevel = parseInt(localStorage.getItem("kawaii_v2_level") || "1", 10);
+    let currentLevel = unlockedLevel;
+    let customImage = null;
+    let currentImage = "";
+    let size = 2;
+    let placedCount = 0;
+    let seconds = 0;
+    let timerInterval = null;
+
+    const ANIMALS = [
+      "Cute Cat", "Penguin", "Teddy Bear", "Snow Bunny", "Snowman",
+      "Reindeer", "Little Fox", "Hedgehog", "Chibi Owl", "Mint Frog"
+    ];
+
+    function getLevelConfig(lvl) {
+      const animal = ANIMALS[(lvl - 1) % ANIMALS.length];
+      if (lvl <= 15) return { size: 2, label: "Beginner", animal };
+      if (lvl <= 40) return { size: 3, label: "Easy", animal };
+      if (lvl <= 70) return { size: 4, label: "Medium", animal };
+      if (lvl <= 90) return { size: 5, label: "Hard", animal };
+      return { size: 6, label: "Master", animal };
+    }
+
+    function drawStar(ctx, cx, cy, spikes, outerR, innerR, color) {
+      let rot = Math.PI / 2 * 3;
+      const step = Math.PI / spikes;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function drawHeart(ctx, x, y, size, color) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, y + size * 0.3);
+      ctx.bezierCurveTo(x, y, x - size * 0.5, y, x - size * 0.5, y + size * 0.3);
+      ctx.bezierCurveTo(x - size * 0.5, y + size * 0.7, x, y + size * 0.9, x, y + size);
+      ctx.bezierCurveTo(x, y + size * 0.9, x + size * 0.5, y + size * 0.7, x + size * 0.5, y + size * 0.3);
+      ctx.bezierCurveTo(x + size * 0.5, y, x, y, x, y + size * 0.3);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawKawaiiFace(ctx, cx, cy, eyeR = 6, noseColor = "#ff7eb6") {
+      ctx.strokeStyle = "#4b2e2b";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+
+      // Happy eyes
+      ctx.beginPath();
+      ctx.arc(cx - 34, cy, eyeR * 1.4, Math.PI, 0, false);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx + 34, cy, eyeR * 1.4, Math.PI, 0, false);
+      ctx.stroke();
+
+      // Rosy cheeks
+      ctx.fillStyle = "rgba(255, 133, 161, 0.75)";
+      ctx.beginPath();
+      ctx.ellipse(cx - 48, cy + 14, 12, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 48, cy + 14, 12, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Nose
+      ctx.fillStyle = noseColor;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 10, 6, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute smile
+      ctx.beginPath();
+      ctx.arc(cx - 7, cy + 16, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + 7, cy + 16, 7, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+    }
+
+    function drawScarfAndGift(ctx, scarfColor, giftColor, ribbonColor) {
+      // Scarf around neck
+      ctx.fillStyle = scarfColor;
+      ctx.strokeStyle = "#4b2e2b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(142, 232, 116, 22, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hanging scarf tail
+      ctx.beginPath();
+      ctx.roundRect(216, 246, 24, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute gift held in front
+      ctx.fillStyle = giftColor;
+      ctx.beginPath();
+      ctx.roundRect(174, 260, 52, 46, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = ribbonColor;
+      ctx.fillRect(196, 260, 10, 46);
+      ctx.fillRect(174, 278, 52, 10);
+    }
+
+    function drawSantaHat(ctx, hatColor) {
+      ctx.fillStyle = hatColor;
+      ctx.strokeStyle = "#4b2e2b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(152, 122);
+      ctx.quadraticCurveTo(202, 52, 256, 122);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // White brim
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(146, 114, 110, 18, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pom-pom
+      ctx.beginPath();
+      ctx.arc(260, 114, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Generate 100 distinct cute sticker-style artworks via HTML5 Canvas -> PNG Data URL
+    function generateLevelStickerPNG(lvl) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 400;
+      canvas.height = 400;
+      const ctx = canvas.getContext("2d");
+
+      const animalIdx = (lvl - 1) % 10;
+      const themeIdx = Math.floor((lvl - 1) / 10);
+
+      const bgPalettes = [
+        ["#fff8fb", "#ffe6f0"], ["#f3fbff", "#dff3ff"], ["#fffdf2", "#fff3c4"],
+        ["#f4fff7", "#dcfce7"], ["#faf5ff", "#f0e4ff"], ["#fff8f2", "#ffe8d6"]
+      ];
+      const pal = bgPalettes[(lvl + themeIdx) % bgPalettes.length];
+      const grad = ctx.createLinearGradient(0, 0, 400, 400);
+      grad.addColorStop(0, pal[0]);
+      grad.addColorStop(1, pal[1]);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 400, 400);
+
+      // Soft sticker aura circle
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.beginPath();
+      ctx.arc(200, 212, 152, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stars, hearts & snowflakes
+      drawStar(ctx, 56, 72, 5, 16, 7, "#ffd166");
+      drawStar(ctx, 344, 76, 5, 14, 6, "#ffd166");
+      drawStar(ctx, 336, 332, 5, 13, 6, "#ffd166");
+      drawHeart(ctx, 332, 185, 22, "#ff758f");
+      drawHeart(ctx, 64, 325, 22, "#ff758f");
+
+      ctx.fillStyle = "#74c0fc";
+      [[96, 135], [306, 145], [52, 228], [352, 265], [125, 348]].forEach(([x, y], i) => {
+        ctx.beginPath();
+        ctx.arc(x + ((lvl + i) % 9) - 4, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const colors = ["#ff595e", "#1982c4", "#2ec4b6", "#ff9f1c", "#9b5de5", "#f15bb5"];
+      const scarfCol = colors[(lvl * 2) % colors.length];
+      const giftCol = colors[(lvl * 3 + 2) % colors.length];
+
+      ctx.strokeStyle = "#4b2e2b";
+      ctx.lineWidth = 5;
+
+      if (animalIdx === 0) {
+        // Cute Cat
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.ellipse(200, 282, 66, 56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Ears
+        ctx.beginPath(); ctx.moveTo(128, 162); ctx.lineTo(136, 94); ctx.lineTo(176, 132); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(272, 162); ctx.lineTo(264, 94); ctx.lineTo(224, 132); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Head
+        ctx.beginPath(); ctx.ellipse(200, 182, 76, 62, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 182);
+        drawSantaHat(ctx, scarfCol);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 1) {
+        // Penguin
+        ctx.fillStyle = "#3d5a80";
+        ctx.beginPath(); ctx.ellipse(200, 225, 78, 102, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.ellipse(200, 240, 56, 78, 0, 0, Math.PI * 2); ctx.fill();
+        drawKawaiiFace(ctx, 200, 186, 5, "#ff9f1c");
+        drawSantaHat(ctx, scarfCol);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 2) {
+        // Teddy Bear
+        ctx.fillStyle = "#f4cfa8";
+        ctx.beginPath(); ctx.arc(136, 126, 25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(264, 126, 25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 282, 68, 56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 182, 76, 62, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 182, 6, "#4b2e2b");
+        drawSantaHat(ctx, scarfCol);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 3) {
+        // Snow Bunny
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.ellipse(166, 94, 17, 46, -0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(234, 94, 17, 46, 0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 282, 66, 56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 184, 74, 60, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 184);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 4) {
+        // Snowman
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(200, 282, 66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(200, 178, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Top hat
+        ctx.fillStyle = "#3d405b";
+        ctx.beginPath(); ctx.roundRect(162, 102, 76, 24, 5); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(144, 122, 112, 12, 6); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 178, 5, "#f77f00");
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 5) {
+        // Reindeer
+        ctx.strokeStyle = "#7f4f24"; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(162, 128); ctx.lineTo(144, 78); ctx.moveTo(152, 102); ctx.lineTo(132, 94); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(238, 128); ctx.lineTo(256, 78); ctx.moveTo(248, 102); ctx.lineTo(268, 94); ctx.stroke();
+        ctx.strokeStyle = "#4b2e2b"; ctx.lineWidth = 5;
+        ctx.fillStyle = "#d9822b";
+        ctx.beginPath(); ctx.ellipse(200, 282, 66, 56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 182, 74, 60, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 182, 6, "#ff4d6d");
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 6) {
+        // Little Fox
+        ctx.fillStyle = "#f77f00";
+        // Tail
+        ctx.beginPath(); ctx.ellipse(268, 296, 42, 24, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 282, 64, 54, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(124, 162); ctx.lineTo(132, 92); ctx.lineTo(176, 132); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(276, 162); ctx.lineTo(268, 92); ctx.lineTo(224, 132); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 182, 76, 60, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 182, 6, "#4b2e2b");
+        drawSantaHat(ctx, scarfCol);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else if (animalIdx === 7) {
+        // Cute Hedgehog
+        ctx.fillStyle = "#a47148";
+        ctx.beginPath(); ctx.arc(200, 232, 86, Math.PI, 0, false); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f4cfa8";
+        ctx.beginPath(); ctx.ellipse(200, 242, 68, 56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 212, 5, "#4b2e2b");
+        drawSantaHat(ctx, scarfCol);
+        drawStar(ctx, 200, 286, 5, 22, 10, "#ffd166");
+      } else if (animalIdx === 8) {
+        // Chibi Owl
+        ctx.fillStyle = "#b08968";
+        ctx.beginPath(); ctx.ellipse(200, 232, 78, 98, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#faedcd";
+        ctx.beginPath(); ctx.ellipse(200, 256, 52, 60, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(166, 182, 24, 0, Math.PI * 2); ctx.arc(234, 182, 24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 182, 5, "#f77f00");
+        drawSantaHat(ctx, scarfCol);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      } else {
+        // Mint Frog
+        ctx.fillStyle = "#80ed99";
+        ctx.beginPath(); ctx.arc(156, 128, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(244, 128, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 282, 68, 54, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(200, 184, 78, 58, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawKawaiiFace(ctx, 200, 182, 6, "#38b000");
+        drawSantaHat(ctx, scarfCol);
+        drawScarfAndGift(ctx, scarfCol, giftCol, "#ffe66d");
+      }
+
+      // Level pill
+      ctx.fillStyle = "#ff5ca8";
+      ctx.beginPath();
+      ctx.roundRect(14, 14, 112, 30, 15);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LEVEL " + lvl, 70, 34);
+
+      return canvas.toDataURL("image/png");
+    }
+
+    function populateLevelDropdown() {
+      levelSelect.innerHTML = "";
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const cfg = getLevelConfig(i);
+        const opt = document.createElement("option");
+        opt.value = i;
+        const isLocked = i > unlockedLevel;
+        opt.disabled = isLocked;
+        opt.textContent = `${isLocked ? "🔒" : "🎀"} Lvl ${i}: ${cfg.animal} (${cfg.size}×${cfg.size})`;
+        if (i === currentLevel) opt.selected = true;
+        levelSelect.appendChild(opt);
+      }
+      unlockedStat.textContent = unlockedLevel;
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      seconds = 0;
+      timerEl.textContent = "0s";
+      timerInterval = setInterval(() => {
+        seconds++;
+        timerEl.textContent = seconds + "s";
+      }, 1000);
+    }
+
+    function loadLevel(lvl) {
+      currentLevel = lvl;
+      const cfg = getLevelConfig(lvl);
+      size = cfg.size;
+      const total = size * size;
+
+      levelBadge.textContent = `Level ${lvl} • ${cfg.animal} (${cfg.label} ${size}×${size})`;
+      prevBtn.disabled = lvl <= 1;
+      nextBtn.style.display = "none";
+      winMsg.textContent = "";
+
+      placedCount = 0;
+      placedEl.textContent = "0";
+      totalEl.textContent = total;
+
+      currentImage = customImage ? customImage : generateLevelStickerPNG(lvl);
+      preview.src = currentImage;
+
+      populateLevelDropdown();
+      buildBoardAndTray();
+      startTimer();
+    }
+
+    function buildBoardAndTray() {
+      const total = size * size;
+      board.innerHTML = "";
+      tray.innerHTML = "";
+      board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      board.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+
+      const slotSize = Math.floor((300 - (size - 1)) / size);
+      const trayPieceSize = size <= 3 ? 74 : size === 4 ? 58 : size === 5 ? 46 : 38;
+
+      for (let i = 0; i < total; i++) {
+        const slot = document.createElement("div");
+        slot.classList.add("slot");
+        slot.dataset.index = i;
+        board.appendChild(slot);
+      }
+
+      const indices = Array.from({ length: total }, (_, i) => i);
+      indices.sort(() => Math.random() - 0.5);
+
+      indices.forEach((idx) => {
+        const piece = document.createElement("div");
+        piece.classList.add("piece");
+        piece.dataset.index = idx;
+        piece.style.width = trayPieceSize + "px";
+        piece.style.height = trayPieceSize + "px";
+
+        const row = Math.floor(idx / size);
+        const col = idx % size;
+        piece.style.backgroundImage = `url("${currentImage}")`;
+        piece.style.backgroundSize = `${size * 100}% ${size * 100}%`;
+        piece.style.backgroundPosition = `${(col / (size - 1)) * 100}% ${(row / (size - 1)) * 100}%`;
+
+        enablePointerDrag(piece, slotSize);
+        tray.appendChild(piece);
+      });
+    }
+
+    function enablePointerDrag(piece, slotSize) {
+      let clone = null;
+      let activeSlot = null;
+
+      piece.addEventListener("pointerdown", (e) => {
+        if (piece.classList.contains("locked")) return;
+        e.preventDefault();
+
+        clone = piece.cloneNode(true);
+        clone.classList.add("dragging-clone");
+        clone.style.width = slotSize + "px";
+        clone.style.height = slotSize + "px";
+        document.body.appendChild(clone);
+
+        piece.style.opacity = "0.3";
+        moveClone(e.clientX, e.clientY);
+
+        const onPointerMove = (moveEvent) => {
+          moveClone(moveEvent.clientX, moveEvent.clientY);
+
+          if (activeSlot) activeSlot.classList.remove("highlight");
+          const elemBelow = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+          const slot = elemBelow ? elemBelow.closest(".slot") : null;
+          if (slot && !slot.classList.contains("correct")) {
+            activeSlot = slot;
+            activeSlot.classList.add("highlight");
+          } else {
+            activeSlot = null;
+          }
+        };
+
+        const onPointerUp = () => {
+          document.removeEventListener("pointermove", onPointerMove);
+          document.removeEventListener("pointerup", onPointerUp);
+
+          if (clone) {
+            clone.remove();
+            clone = null;
+          }
+          piece.style.opacity = "1";
+
+          if (activeSlot) {
+            activeSlot.classList.remove("highlight");
+            if (activeSlot.dataset.index === piece.dataset.index) {
+              piece.classList.add("locked");
+              piece.style.width = "100%";
+              piece.style.height = "100%";
+              activeSlot.classList.add("correct");
+              activeSlot.appendChild(piece);
+
+              placedCount++;
+              placedEl.textContent = placedCount;
+
+              if (placedCount === size * size) {
+                handleLevelWin();
+              }
+            }
+            activeSlot = null;
+          }
+        };
+
+        document.addEventListener("pointermove", onPointerMove);
+        document.addEventListener("pointerup", onPointerUp);
+      });
+
+      function moveClone(x, y) {
+        if (!clone) return;
+        clone.style.left = (x - slotSize / 2) + "px";
+        clone.style.top = (y - slotSize / 2) + "px";
+      }
+    }
+
+    function handleLevelWin() {
+      clearInterval(timerInterval);
+      if (currentLevel === unlockedLevel && unlockedLevel < TOTAL_LEVELS) {
+        unlockedLevel++;
+        localStorage.setItem("kawaii_v2_level", unlockedLevel.toString());
+        populateLevelDropdown();
+      }
+
+      if (currentLevel < TOTAL_LEVELS) {
+        winMsg.textContent = `🎉 Bahut Khoob! Level ${currentLevel} Complete (${seconds}s)`;
+        nextBtn.style.display = "inline-block";
+      } else {
+        winMsg.textContent = `🏆 Wah! Aapne saare 100 Cute Levels poore kar liye!`;
+      }
+    }
+
+    nextBtn.addEventListener("click", () => {
+      if (currentLevel < TOTAL_LEVELS) loadLevel(currentLevel + 1);
+    });
+
+    prevBtn.addEventListener("click", () => {
+      if (currentLevel > 1) loadLevel(currentLevel - 1);
+    });
+
+    document.getElementById("retry-btn").addEventListener("click", () => {
+      loadLevel(currentLevel);
+    });
+
+    levelSelect.addEventListener("change", (e) => {
+      loadLevel(parseInt(e.target.value, 10));
+    });
+
+    document.getElementById("img-upload").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        customImage = event.target.result;
+        loadLevel(currentLevel);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    loadLevel(currentLevel);
+  </script>
+</body>
+</html>
